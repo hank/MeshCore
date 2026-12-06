@@ -36,6 +36,37 @@ void RAK4631Board::initiateShutdown(uint8_t reason) {
 
   enterSystemOff(reason);
 }
+
+// Runtime low-voltage protection: if the battery stays below
+// PWRMGT_VOLTAGE_SHUTDOWN for PWRMGT_SHUTDOWN_LOW_SAMPLES consecutive checks
+// while not externally powered, enter SYSTEMOFF with LPCOMP voltage wake armed.
+void RAK4631Board::loop() {
+  NRF52BoardDCDC::loop();
+#if defined(PWRMGT_VOLTAGE_SHUTDOWN) && PWRMGT_VOLTAGE_SHUTDOWN > 0
+  uint32_t now = millis();
+  if ((uint32_t)(now - last_volt_check_ms) < PWRMGT_SHUTDOWN_CHECK_MS) return;
+  last_volt_check_ms = now;
+
+  if (isExternalPowered()) {
+    low_volt_samples = 0;
+    return;
+  }
+
+  uint16_t mv = getBattMilliVolts();
+  // Ignore implausible readings (ADC glitch / no battery), same rule as boot check
+  if (mv > 1000 && mv < PWRMGT_VOLTAGE_SHUTDOWN) {
+    low_volt_samples++;
+    MESH_DEBUG_PRINTLN("PWRMGT: Low voltage %u mV (%u/%u)", mv, low_volt_samples,
+                       (unsigned)PWRMGT_SHUTDOWN_LOW_SAMPLES);
+    if (low_volt_samples >= PWRMGT_SHUTDOWN_LOW_SAMPLES) {
+      MESH_DEBUG_PRINTLN("PWRMGT: Runtime low voltage - entering protective shutdown");
+      initiateShutdown(SHUTDOWN_REASON_LOW_VOLTAGE);  // does not return
+    }
+  } else {
+    low_volt_samples = 0;
+  }
+#endif
+}
 #endif // NRF52_POWER_MANAGEMENT
 
 void RAK4631Board::begin() {

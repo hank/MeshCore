@@ -112,6 +112,12 @@ extern "C"
 #define PWRMGT_LPCOMP_AIN 3
 #define PWRMGT_LPCOMP_REFSEL 4  // 5/8 VDD (~3.13-3.44V)
 
+// Runtime low-voltage shutdown (checked from board.loop() while on battery)
+// Set PWRMGT_VOLTAGE_SHUTDOWN to 0 to disable
+#define PWRMGT_VOLTAGE_SHUTDOWN 3200          // Shut down below this voltage (mV)
+#define PWRMGT_SHUTDOWN_CHECK_MS 30000        // How often to sample the battery
+#define PWRMGT_SHUTDOWN_LOW_SAMPLES 3         // Consecutive low samples required
+
 // Other pins
 #define PIN_AREF (2)
 #define PIN_NFC1 (9)
